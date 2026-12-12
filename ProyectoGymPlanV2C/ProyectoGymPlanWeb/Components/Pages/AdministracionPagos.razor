@@ -1,0 +1,370 @@
+﻿@page "/administracion-pagos"
+
+@using System
+@using System.Collections.Generic
+@using System.Linq
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlanCore.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject AdministracionUsuariosService Servicio
+@inject SesionService Sesion
+@inject NavigationManager Nav
+
+<PageTitle>Pagos y mensualidades - GYM PLAN</PageTitle>
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">Pagos y mensualidades</h2>
+        <p class="text-muted">
+            Administre los pagos, vencimientos y facturas de los clientes.
+        </p>
+    </div>
+
+    @if (!Sesion.EsAdmin)
+    {
+        <div class="alert alert-danger">
+            No tiene permisos para acceder a esta sección.
+        </div>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(mensaje))
+        {
+            <div class="alert @(operacionExitosa ? "alert-success" : "alert-warning")">
+                @mensaje
+            </div>
+        }
+
+        @if (cargando)
+        {
+            <div class="text-center py-4">
+                <p>Consultando información de pagos...</p>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-4">
+                    <div class="card shadow-sm border-0 p-3">
+                        <span class="text-muted">Clientes registrados</span>
+                        <h3 class="fw-bold">@usuarios.Count</h3>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card shadow-sm border-0 p-3">
+                        <span class="text-muted">Mensualidades vencidas</span>
+                        <h3 class="fw-bold text-danger">@usuarios.Count(u => u.FechaProximoPago.Date < DateTime.Today)</h3>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card shadow-sm border-0 p-3">
+                        <span class="text-muted">Próximos vencimientos</span>
+                        <h3 class="fw-bold text-warning">@usuarios.Count(u => u.FechaProximoPago.Date >= DateTime.Today && u.FechaProximoPago.Date <= DateTime.Today.AddDays(5))</h3>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body">
+
+                    <h5 class="fw-bold mb-3">Clientes y vencimientos</h5>
+
+                    @if (usuarios.Count == 0)
+                    {
+                        <p class="text-muted">
+                            No hay clientes registrados.
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+
+                                <thead>
+                                    <tr>
+                                        <th>Cliente</th>
+                                        <th>Usuario</th>
+                                        <th>Mensualidad</th>
+                                        <th>Próximo pago</th>
+                                        <th>Estado</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    @foreach (var usuario in usuarios)
+                                    {
+                                        <tr>
+                                            <td>@usuario.Nombre</td>
+                                            <td>@usuario.NombreUsuario</td>
+                                            <td>₡@usuario.MontoMensualidad.ToString("N2")</td>
+                                            <td>@usuario.FechaProximoPago.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                @if (usuario.FechaProximoPago.Date < DateTime.Today)
+                                                {
+                                                    <span class="badge bg-danger">Vencida</span>
+                                                }
+                                                else if (usuario.FechaProximoPago.Date <= DateTime.Today.AddDays(5))
+                                                {
+                                                    <span class="badge bg-warning text-dark">Próxima a vencer</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-success">Al día</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <button class="btn btn-sm btn-primary"
+                                                        @onclick="() => SeleccionarUsuario(usuario)">
+                                                    Registrar pago
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+
+                            </table>
+                        </div>
+                    }
+
+                </div>
+            </div>
+
+            @if (usuarioSeleccionado != null)
+            {
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-body">
+
+                        <h5 class="fw-bold mb-3">Registrar mensualidad</h5>
+
+                        <p>
+                            Cliente:
+                            <strong>@usuarioSeleccionado.Nombre</strong>
+                        </p>
+
+                        <p>
+                            Usuario:
+                            <strong>@usuarioSeleccionado.NombreUsuario</strong>
+                        </p>
+
+                        <div class="mb-3">
+                            <label class="form-label">Monto de la mensualidad (₡)</label>
+                            <input type="number"
+                                   class="form-control"
+                                   min="1"
+                                   step="0.01"
+                                   @bind="montoSubtotal" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Método de pago</label>
+
+                            <select class="form-select" @bind="metodoPago">
+                                <option value="SINPE Móvil">SINPE Móvil</option>
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Transferencia bancaria">Transferencia bancaria</option>
+                                <option value="Tarjeta">Tarjeta</option>
+                            </select>
+                        </div>
+
+                        <button class="btn btn-success me-2"
+                                @onclick="RegistrarPago">
+                            Confirmar pago y generar factura
+                        </button>
+
+                        <button class="btn btn-secondary"
+                                @onclick="CancelarPago">
+                            Cancelar
+                        </button>
+
+                    </div>
+                </div>
+            }
+
+            @if (facturaGenerada != null)
+            {
+                <div class="card border-success shadow-sm mb-4">
+                    <div class="card-body">
+
+                        <h5 class="text-success fw-bold">
+                            <i class="bi bi-check-circle"></i>
+                            Factura generada correctamente
+                        </h5>
+
+                        <hr />
+
+                        <p><strong>Número:</strong> @facturaGenerada.NumeroFactura</p>
+                        <p><strong>Cliente:</strong> @facturaGenerada.NombreCliente</p>
+                        <p><strong>Fecha:</strong> @facturaGenerada.FechaEmision.ToString("dd/MM/yyyy HH:mm")</p>
+                        <p><strong>Subtotal:</strong> ₡@facturaGenerada.Subtotal.ToString("N2")</p>
+                        <p><strong>IVA:</strong> ₡@facturaGenerada.ImpuestoIva.ToString("N2")</p>
+                        <p><strong>Total:</strong> ₡@facturaGenerada.MontoTotal.ToString("N2")</p>
+                        <p><strong>Método de pago:</strong> @facturaGenerada.MetodoPago</p>
+                        <p><strong>Vigencia hasta:</strong> @facturaGenerada.PeriodoHasta.ToString("dd/MM/yyyy")</p>
+
+                    </div>
+                </div>
+            }
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+
+                    <h5 class="fw-bold mb-3">Historial de facturas</h5>
+
+                    @if (facturas.Count == 0)
+                    {
+                        <p class="text-muted">
+                            Todavía no existen facturas registradas.
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+
+                                <thead>
+                                    <tr>
+                                        <th>Factura</th>
+                                        <th>Cliente</th>
+                                        <th>Emisión</th>
+                                        <th>Subtotal</th>
+                                        <th>IVA</th>
+                                        <th>Total</th>
+                                        <th>Método</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    @foreach (var factura in facturas)
+                                    {
+                                        <tr>
+                                            <td>@factura.NumeroFactura</td>
+                                            <td>@factura.NombreCliente</td>
+                                            <td>@factura.FechaEmision.ToString("dd/MM/yyyy")</td>
+                                            <td>₡@factura.Subtotal.ToString("N2")</td>
+                                            <td>₡@factura.ImpuestoIva.ToString("N2")</td>
+                                            <td class="fw-bold">₡@factura.MontoTotal.ToString("N2")</td>
+                                            <td>@factura.MetodoPago</td>
+                                        </tr>
+                                    }
+                                </tbody>
+
+                            </table>
+                        </div>
+                    }
+
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<UsuarioBasico> usuarios = new();
+    private List<PagoMensualidad> facturas = new();
+
+    private UsuarioBasico? usuarioSeleccionado;
+    private PagoMensualidad? facturaGenerada;
+
+    private decimal montoSubtotal = 25000m;
+    private string metodoPago = "SINPE Móvil";
+
+    private string mensaje = string.Empty;
+    private bool operacionExitosa;
+    private bool cargando = true;
+
+    protected override void OnInitialized()
+    {
+        if (!Sesion.EstaLogueado || !Sesion.EsAdmin)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        CargarDatos();
+    }
+
+    private void CargarDatos()
+    {
+        try
+        {
+            cargando = true;
+
+            usuarios = Servicio.ObtenerUsuariosParaCobro();
+            facturas = Servicio.ObtenerFacturas();
+        }
+        catch (Exception)
+        {
+            mensaje = "No fue posible cargar los pagos y las facturas. Verifique la conexión con la base de datos.";
+            operacionExitosa = false;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void SeleccionarUsuario(UsuarioBasico usuario)
+    {
+        usuarioSeleccionado = usuario;
+        montoSubtotal = usuario.MontoMensualidad;
+        facturaGenerada = null;
+        mensaje = string.Empty;
+    }
+
+    private void RegistrarPago()
+    {
+        if (usuarioSeleccionado == null)
+        {
+            mensaje = "Seleccione un cliente antes de registrar el pago.";
+            operacionExitosa = false;
+            return;
+        }
+
+        if (montoSubtotal <= 0)
+        {
+            mensaje = "El monto debe ser mayor que cero.";
+            operacionExitosa = false;
+            return;
+        }
+
+        try
+        {
+            facturaGenerada = Servicio.CobrarMensualidad(
+                usuarioSeleccionado.Id,
+                montoSubtotal,
+                metodoPago,
+                out string respuesta);
+
+            mensaje = respuesta;
+            operacionExitosa = facturaGenerada != null;
+
+            if (facturaGenerada != null)
+            {
+                usuarioSeleccionado = null;
+                CargarDatos();
+            }
+        }
+        catch (Exception)
+        {
+            mensaje = "No se pudo registrar el pago. Verifique la conexión con la base de datos.";
+            operacionExitosa = false;
+        }
+    }
+
+    private void CancelarPago()
+    {
+        usuarioSeleccionado = null;
+        facturaGenerada = null;
+        montoSubtotal = 25000m;
+        metodoPago = "SINPE Móvil";
+        mensaje = string.Empty;
+        operacionExitosa = false;
+    }
+}

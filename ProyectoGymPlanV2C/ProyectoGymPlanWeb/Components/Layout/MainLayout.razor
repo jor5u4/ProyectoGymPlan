@@ -1,0 +1,121 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+
+@using ProyectoGymPlan.Web.Services
+
+@inject SesionService Sesion
+@inject NavigationManager Nav
+
+<div class="gym-layout">
+
+    <header class="gym-header">
+
+        <div class="gym-brand">
+            <span class="gym-logo">GP</span>
+
+            <div>
+                <strong>GYM PLAN</strong>
+                <small>Fit.CR v2</small>
+            </div>
+        </div>
+
+        @if (Sesion.EstaLogueado)
+        {
+            <div class="gym-user">
+
+                <span class="gym-user-name">
+                    @Sesion.UsuarioActual?.Nombre
+                </span>
+
+                <button class="btn-logout" @onclick="CerrarSesion">
+                    Cerrar sesión
+                </button>
+
+            </div>
+        }
+        else
+        {
+            <a href="/login" class="btn-logout">
+                Iniciar sesión
+            </a>
+        }
+
+    </header>
+
+    @if (Sesion.EstaLogueado)
+    {
+        <nav class="gym-nav">
+
+            <NavLink href="/inicio" class="gym-nav-link">
+                <span>⌂</span> Inicio
+            </NavLink>
+
+            @if (Sesion.EsBasico)
+            {
+                <NavLink href="/notificaciones" class="gym-nav-link">
+                    <span>🔔</span> Mis notificaciones
+                </NavLink>
+            }
+
+            @if (Sesion.EsAdmin)
+            {
+                <NavLink href="/administracion-usuarios"
+                         class="gym-nav-link">
+                    <span>♙</span> Administración de usuarios
+                </NavLink>
+
+                <NavLink href="/administracion-pagos"
+                         class="gym-nav-link">
+                    <span>₡</span> Pagos y mensualidades
+                </NavLink>
+
+                <NavLink href="/administracion-facturas"
+                         class="gym-nav-link">
+                    <span>▤</span> Facturas
+                </NavLink>
+            }
+
+        </nav>
+    }
+
+    <main class="gym-content">
+        @Body
+    </main>
+
+</div>
+
+<div id="blazor-error-ui">
+
+    An unhandled error has occurred.
+
+    <a href="" class="reload">Reload</a>
+
+    <a class="dismiss">🗙</a>
+
+</div>
+
+@code {
+
+    protected override void OnInitialized()
+    {
+        Sesion.OnCambio += ActualizarInterfaz;
+    }
+
+    private void ActualizarInterfaz()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void CerrarSesion()
+    {
+        Sesion.CerrarSesion();
+
+        Nav.NavigateTo("/login", forceLoad: false);
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambio -= ActualizarInterfaz;
+    }
+
+}

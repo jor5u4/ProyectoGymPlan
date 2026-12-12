@@ -1,0 +1,65 @@
+﻿@page "/inicio"
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlan.Web.Services
+@inject SesionService Sesion
+@inject NavigationManager Nav
+
+@if (!Sesion.EstaLogueado)
+{
+    <p class="text-muted">Redirigiendo al inicio de sesión...</p>
+}
+else
+{
+    <div class="p-4 bg-white rounded-3 shadow-sm">
+        <h2 class="fw-bold">Bienvenido/a, @Sesion.UsuarioActual?.Nombre</h2>
+        <p class="text-muted">
+            Rol activo:
+            @if (Sesion.EsAdmin)
+            {
+                <span class="badge bg-dark">Administrador</span>
+            }
+            else if (Sesion.EsEntrenador)
+            {
+                <span class="badge bg-info text-dark">Entrenador</span>
+            }
+            else
+            {
+                <span class="badge bg-primary">Usuario Básico</span>
+            }
+        </p>
+
+        @if (Sesion.UsuarioActual is UsuarioBasico basico)
+        {
+            <div class="row g-3 mt-2">
+                <div class="col-md-4">
+                    <div class="border rounded p-3">
+                        <small class="text-muted d-block">IMC Actual</small>
+                        <strong class="fs-4">@basico.Imc.ToString("0.00")</strong>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded p-3">
+                        <small class="text-muted d-block">Próximo Pago</small>
+                        <strong class="fs-5">@basico.FechaProximoPago.ToString("dd/MM/yyyy")</strong>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded p-3">
+                        <small class="text-muted d-block">Rutinas Asignadas</small>
+                        <strong class="fs-4">@basico.Rutinas.Count</strong>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (!Sesion.EstaLogueado)
+        {
+            Nav.NavigateTo("/login", forceLoad: false);
+        }
+    }
+}

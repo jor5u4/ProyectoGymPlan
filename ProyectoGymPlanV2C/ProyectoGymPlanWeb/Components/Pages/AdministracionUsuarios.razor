@@ -1,0 +1,237 @@
+﻿@page "/administracion-usuarios"
+@rendermode InteractiveServer
+
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject AdministracionUsuariosService Servicio
+
+<PageTitle>Administración de usuarios</PageTitle>
+
+<div class="container mt-4">
+    <h2>Administración de usuarios</h2>
+    <p class="text-muted">
+        Consulte y gestione los usuarios registrados en GymPlan.
+    </p>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert @(operacionExitosa ? "alert-success" : "alert-warning")">
+            @mensaje
+        </div>
+    }
+
+    <div class="row mb-4">
+        <div class="col-md-4 mb-2">
+            <div class="card p-3 shadow-sm">
+                <h6>Total de usuarios</h6>
+                <h3>@usuarios.Count</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+            <div class="card p-3 shadow-sm">
+                <h6>Usuarios activos</h6>
+                <h3>@usuarios.Count(u => u.Activo)</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+            <div class="card p-3 shadow-sm">
+                <h6>Usuarios inactivos</h6>
+                <h3>@usuarios.Count(u => !u.Activo)</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="mb-3">Usuarios registrados</h5>
+
+            <input class="form-control mb-3"
+                   placeholder="Buscar por nombre o nombre de usuario..."
+                   @bind="busqueda"
+                   @bind:event="oninput" />
+
+            @if (cargando)
+            {
+                <p>Consultando usuarios...</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Usuario</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var usuario in UsuariosFiltrados)
+                            {
+                                <tr>
+                                    <td>@usuario.Nombre</td>
+                                    <td>@usuario.NombreUsuario</td>
+                                    <td>
+                                        @if (usuario.Activo)
+                                        {
+                                            <span class="badge bg-success">Activo</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Inactivo</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-warning me-1"
+                                                @onclick="() => CambiarEstado(usuario)">
+                                            @(usuario.Activo ? "Desactivar" : "Activar")
+                                        </button>
+
+                                        <button class="btn btn-sm btn-primary"
+                                                @onclick="() => SeleccionarUsuario(usuario)">
+                                            Restablecer contraseña
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (!UsuariosFiltrados.Any())
+                {
+                    <p class="text-muted">No se encontraron usuarios.</p>
+                }
+            }
+        </div>
+    </div>
+
+    @if (usuarioSeleccionado != null)
+    {
+        <div class="card shadow-sm mt-4">
+            <div class="card-body">
+                <h5>Restablecer contraseña</h5>
+
+                <p>
+                    Usuario seleccionado:
+                    <strong>@usuarioSeleccionado.NombreUsuario</strong>
+                </p>
+
+                <label class="form-label">Nueva contraseña</label>
+
+                <input type="password"
+                       class="form-control mb-3"
+                       @bind="nuevaContrasena"
+                       placeholder="Ingrese la nueva contraseña" />
+
+                <button class="btn btn-primary me-2"
+                        @onclick="RestablecerContrasena">
+                    Guardar nueva contraseña
+                </button>
+
+                <button class="btn btn-secondary"
+                        @onclick="CancelarRestablecimiento">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Usuario> usuarios = new();
+
+    private string busqueda = "";
+    private string mensaje = "";
+    private string nuevaContrasena = "";
+
+    private Usuario? usuarioSeleccionado;
+
+    private bool cargando = true;
+    private bool operacionExitosa;
+
+    private IEnumerable<Usuario> UsuariosFiltrados =>
+        usuarios.Where(u =>
+            u.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ||
+            u.NombreUsuario.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnInitialized()
+    {
+        CargarUsuarios();
+    }
+
+    private void CargarUsuarios()
+    {
+        try
+        {
+            cargando = true;
+            usuarios = Servicio.ObtenerUsuarios();
+        }
+        catch (Exception)
+        {
+            mensaje = "No fue posible cargar los usuarios.";
+            operacionExitosa = false;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void CambiarEstado(Usuario usuario)
+    {
+        bool nuevoEstado = !usuario.Activo;
+
+        bool resultado = Servicio.CambiarEstado(
+            usuario.Id,
+            nuevoEstado,
+            out string respuesta);
+
+        mensaje = respuesta;
+        operacionExitosa = resultado;
+
+        if (resultado)
+        {
+            CargarUsuarios();
+        }
+    }
+
+    private void SeleccionarUsuario(Usuario usuario)
+    {
+        usuarioSeleccionado = usuario;
+        nuevaContrasena = "";
+        mensaje = "";
+    }
+
+    private void RestablecerContrasena()
+    {
+        if (usuarioSeleccionado == null)
+        {
+            return;
+        }
+
+        bool resultado = Servicio.RestablecerContrasena(
+            usuarioSeleccionado.Id,
+            nuevaContrasena,
+            out string respuesta);
+
+        mensaje = respuesta;
+        operacionExitosa = resultado;
+
+        if (resultado)
+        {
+            CancelarRestablecimiento();
+            CargarUsuarios();
+        }
+    }
+
+    private void CancelarRestablecimiento()
+    {
+        usuarioSeleccionado = null;
+        nuevaContrasena = "";
+    }
+}

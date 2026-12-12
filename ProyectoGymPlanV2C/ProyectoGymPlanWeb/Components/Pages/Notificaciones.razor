@@ -1,0 +1,214 @@
+﻿@page "/notificaciones"
+@rendermode InteractiveServer
+
+@using System
+@using System.Collections.Generic
+@using System.Linq
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject SesionService Sesion
+@inject AdministracionUsuariosService Servicio
+@inject NavigationManager Nav
+
+<PageTitle>Notificaciones - GYM PLAN</PageTitle>
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">Mis notificaciones</h2>
+        <p class="text-muted">
+            Consulta tus avisos sobre mensualidades, rutinas,
+            mediciones y actividad en el gimnasio.
+        </p>
+    </div>
+
+    @if (!Sesion.EstaLogueado)
+    {
+        <div class="alert alert-warning">
+            Debes iniciar sesión para consultar tus notificaciones.
+        </div>
+    }
+    else if (Sesion.ComoBasico == null)
+    {
+        <div class="alert alert-info">
+            Las notificaciones personales están disponibles
+            para los usuarios básicos.
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 p-3">
+                    <span class="text-muted">Total de notificaciones</span>
+                    <h3 class="fw-bold">@notificaciones.Count</h3>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 p-3">
+                    <span class="text-muted">Avisos de pago</span>
+                    <h3 class="fw-bold text-warning">
+                        @notificaciones.Count(n =>
+                            n.Estado == "Cobro Próximo" ||
+                            n.Estado == "Vencida")
+                    </h3>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 p-3">
+                    <span class="text-muted">Otros avisos</span>
+                    <h3 class="fw-bold text-primary">
+                        @notificaciones.Count(n =>
+                            n.Estado != "Cobro Próximo" &&
+                            n.Estado != "Vencida")
+                    </h3>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="card shadow-sm border-0">
+
+            <div class="card-body">
+
+                <h5 class="fw-bold mb-3">Centro de notificaciones</h5>
+
+                @if (mensajeError != null)
+                {
+                    <div class="alert alert-warning">
+                        @mensajeError
+                    </div>
+                }
+                else if (notificaciones.Count == 0)
+                {
+                    <div class="text-center py-4">
+                        <h5>No tienes notificaciones pendientes.</h5>
+                        <p class="text-muted">
+                            Te avisaremos cuando haya novedades.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var notificacion in notificaciones
+                        .OrderByDescending(n => n.Fecha))
+                    {
+                        <div class="card mb-3 border">
+
+                            <div class="card-body">
+
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+
+                                    <strong>
+                                        @notificacion.Estado
+                                    </strong>
+
+                                    @if (notificacion.Estado == "Vencida")
+                                    {
+                                        <span class="badge bg-danger">
+                                            Vencida
+                                        </span>
+                                    }
+                                    else if (notificacion.Estado == "Cobro Próximo")
+                                    {
+                                        <span class="badge bg-warning text-dark">
+                                            Próximo vencimiento
+                                        </span>
+                                    }
+                                    else if (notificacion.Estado == "Pendiente")
+                                    {
+                                        <span class="badge bg-info text-dark">
+                                            Pendiente
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-primary">
+                                            Informativa
+                                        </span>
+                                    }
+
+                                </div>
+
+                                <p class="mb-2">
+                                    @notificacion.Mensaje
+                                </p>
+
+                                <small class="text-muted">
+                                    Generada:
+                                    @notificacion.Fecha.ToString("dd/MM/yyyy HH:mm")
+                                </small>
+
+                            </div>
+
+                        </div>
+                    }
+                }
+
+                <button class="btn btn-outline-primary mt-2"
+                        @onclick="CargarNotificaciones">
+                    Actualizar notificaciones
+                </button>
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+
+    private List<Notificacion> notificaciones = new();
+
+    private string? mensajeError;
+
+    protected override void OnInitialized()
+    {
+        if (!Sesion.EstaLogueado)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        CargarNotificaciones();
+    }
+
+    private void CargarNotificaciones()
+    {
+        try
+        {
+            mensajeError = null;
+            notificaciones.Clear();
+
+            UsuarioBasico? usuario = Sesion.ComoBasico;
+
+            if (usuario == null)
+            {
+                return;
+            }
+
+            List<UsuarioBasico> todosLosUsuarios =
+                Servicio.ObtenerUsuarios()
+                    .OfType<UsuarioBasico>()
+                    .ToList();
+
+            ProyectoGymPlan.Controllers.Notificaciones generador =
+                new ProyectoGymPlan.Controllers.Notificaciones();
+
+            notificaciones = generador.GenerarParaUsuario(
+                usuario,
+                todosLosUsuarios);
+        }
+        catch (Exception)
+        {
+            mensajeError =
+                "No fue posible cargar las notificaciones. " +
+                "Verifique la conexión con la base de datos.";
+        }
+    }
+
+}
