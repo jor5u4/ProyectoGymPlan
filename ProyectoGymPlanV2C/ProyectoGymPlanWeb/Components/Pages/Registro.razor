@@ -1,0 +1,181 @@
+﻿@page "/registro"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Controllers
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+
+@inject GymPlanDbContext Db
+@inject NavigationManager Nav
+
+<h3>Registrarse como usuario</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div style="margin-bottom: 14px; padding: 10px; border: 1px solid @(exito ? "#2e7d32" : "#b00020"); color: @(exito ? "#1b5e20" : "#b00020");">
+        @mensaje
+    </div>
+}
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 820px;">
+    <div>
+        <h4>Datos de cuenta</h4>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>Nombre completo</strong></label><br />
+            <input @bind="nombre" placeholder="Ej. María López" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>Nombre de usuario</strong></label><br />
+            <input @bind="nombreUsuario" placeholder="Ej. marialopez" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>Contraseña</strong> (mín. 4 caracteres)</label><br />
+            <input type="password" @bind="contrasena" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>Edad</strong> (12 - 100 años)</label><br />
+            <input type="number" @bind="edad" />
+        </div>
+    </div>
+
+    <div>
+        <h4>Mediciones iniciales</h4>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>Peso (kg)</strong> (30 - 300 kg)</label><br />
+            <input type="number" step="0.1" @bind="peso" @bind:after="CalcularImcPreview" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>Altura (cm)</strong> (100 - 250 cm)</label><br />
+            <input type="number" step="0.1" @bind="altura" @bind:after="CalcularImcPreview" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label><strong>IMC estimado:</strong> @(imcPreview > 0 ? imcPreview.ToString("0.00") : "-")</label>
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label>Brazo (cm - opcional)</label><br />
+            <input type="number" step="0.1" min="0" @bind="brazo" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label>Pecho (cm - opcional)</label><br />
+            <input type="number" step="0.1" min="0" @bind="pecho" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label>Cintura (cm - opcional)</label><br />
+            <input type="number" step="0.1" min="0" @bind="cintura" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label>Cadera (cm - opcional)</label><br />
+            <input type="number" step="0.1" min="0" @bind="cadera" />
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <label>Pierna (cm - opcional)</label><br />
+            <input type="number" step="0.1" min="0" @bind="pierna" />
+        </div>
+    </div>
+</div>
+
+<div style="margin-top: 16px; display: flex; gap: 12px; align-items: center;">
+    <button type="button" @onclick="Registrar">Crear cuenta</button>
+    <a href="/login">Volver a iniciar sesión</a>
+</div>
+
+@code {
+    private string nombre = string.Empty;
+    private string nombreUsuario = string.Empty;
+    private string contrasena = string.Empty;
+    private int edad = 18;
+    private double peso = 60;
+    private double altura = 165;
+    private double imcPreview;
+
+    private double brazo;
+    private double pecho;
+    private double cintura;
+    private double cadera;
+    private double pierna;
+
+    private string mensaje = string.Empty;
+    private bool exito;
+
+    protected override void OnInitialized()
+    {
+        CalcularImcPreview();
+    }
+
+    private void CalcularImcPreview()
+    {
+        if (peso > 0 && altura >= 100)
+        {
+            double metros = altura / 100.0;
+            imcPreview = Math.Round(peso / (metros * metros), 2);
+        }
+        else
+        {
+            imcPreview = 0;
+        }
+    }
+
+    private void Registrar()
+    {
+        mensaje = string.Empty;
+        exito = false;
+
+        UsuarioController controller = new UsuarioController(Db);
+        bool registrado = controller.RegistrarUsuario(
+            nombre,
+            nombreUsuario,
+            contrasena,
+            edad,
+            peso,
+            altura,
+            out string msg);
+
+        if (!registrado)
+        {
+            mensaje = msg;
+            return;
+        }
+
+        if (brazo > 0 || pecho > 0 || cintura > 0 || cadera > 0 || pierna > 0)
+        {
+            string userNorm = nombreUsuario.Trim().ToLower();
+            UsuarioBasico? creado = Db.UsuariosBasicos
+                .Include(u => u.HistorialMediciones)
+                .FirstOrDefault(u => u.NombreUsuario.ToLower() == userNorm);
+
+            Medicion? primera = creado?.HistorialMediciones?.FirstOrDefault();
+            if (primera != null)
+            {
+                primera.Brazo = brazo;
+                primera.Pecho = pecho;
+                primera.Cintura = cintura;
+                primera.Cadera = cadera;
+                primera.Pierna = pierna;
+                Db.SaveChanges();
+            }
+        }
+
+        exito = true;
+        mensaje = msg;
+
+        nombre = string.Empty;
+        nombreUsuario = string.Empty;
+        contrasena = string.Empty;
+        brazo = 0;
+        pecho = 0;
+        cintura = 0;
+        cadera = 0;
+        pierna = 0;
+    }
+}

@@ -1,15 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 18
-VisualStudioVersion = 18.11.12328.437 stable
+# Visual Studio Version 17
+VisualStudioVersion = 17.9.34607.119
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProyectoGymPlan", "ProyectoGymPlan.csproj", "{B604D4C0-73D9-4057-92FB-CA824959AAE9}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProyectoGymPlanCore", "..\ProyectoGymPlanCore\ProyectoGymPlanCore.csproj", "{F7C4F925-F3DA-46DC-90FC-F51BA74BE1BA}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProyectoGymPlanCore", "..\ProyectoGymPlanCore\ProyectoGymPlanCore.csproj", "{F7C4F925-F3DA-46DC-90FC-F51BA74BE1BA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProyectoGymPlanWeb", "..\ProyectoGymPlanWeb\ProyectoGymPlanWeb.csproj", "{4161D6EB-BD21-42FF-9056-E326937FECDE}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProyectoGymPlanWeb", "..\ProyectoGymPlanWeb\ProyectoGymPlanWeb.csproj", "{4161D6EB-BD21-42FF-9056-E326937FECDE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProyectoGymPlanTests", "..\ProyectoGymPlanTests\ProyectoGymPlanTests.csproj", "{68E0CA21-B862-4B6D-A996-4893EBEFCABF}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProyectoGymPlanTests", "..\ProyectoGymPlanTests\ProyectoGymPlanTests.csproj", "{68E0CA21-B862-4B6D-A996-4893EBEFCABF}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

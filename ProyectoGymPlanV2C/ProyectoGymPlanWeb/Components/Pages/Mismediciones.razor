@@ -1,0 +1,94 @@
+﻿@page "/Mismediciones"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject GymPlanDbContext Db
+@inject SesionService Sesion
+
+<h3>Mis mediciones</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensajeError))
+{
+    <div style="color: #b00020; margin-bottom: 12px;">@mensajeError</div>
+}
+else if (mediciones.Count == 0)
+{
+    <p>Aún no tienes mediciones registradas.</p>
+}
+else
+{
+    <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+            <tr>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Fecha</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Peso (kg)</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Altura</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">IMC</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Brazo</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Pecho</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Cintura</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Cadera</th>
+                <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Pierna</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (Medicion m in mediciones)
+            {
+                <tr>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Peso</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Altura</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Imc</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Brazo</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Pecho</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Cintura</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Cadera</td>
+                    <td style="border-bottom: 1px solid #eee; padding: 6px;">@m.Pierna</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter] public int UsuarioId { get; set; }
+
+    private List<Medicion> mediciones = new();
+    private string mensajeError = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        CargarMediciones();
+    }
+
+    private void CargarMediciones()
+    {
+        mensajeError = string.Empty;
+
+        int idObjetivo = UsuarioId > 0
+            ? UsuarioId
+            : (Sesion.UsuarioActual?.Id ?? 0);
+
+        if (idObjetivo <= 0)
+        {
+            mensajeError = "No se pudo identificar el usuario en sesión.";
+            return;
+        }
+
+        UsuarioBasico? usuario = Db.UsuariosBasicos
+            .Include(u => u.HistorialMediciones)
+            .FirstOrDefault(u => u.Id == idObjetivo);
+
+        if (usuario == null)
+        {
+            mensajeError = "No se encontró el usuario en la base de datos.";
+            return;
+        }
+
+        mediciones = (usuario.HistorialMediciones ?? new List<Medicion>())
+            .OrderByDescending(m => m.Fecha)
+            .ToList();
+    }
+}

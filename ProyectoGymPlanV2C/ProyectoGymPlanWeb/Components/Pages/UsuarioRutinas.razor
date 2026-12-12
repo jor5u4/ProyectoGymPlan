@@ -1,0 +1,125 @@
+﻿@page "/UsuarioRutinas"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject GymPlanDbContext Db
+@inject SesionService Sesion
+
+<h3>Mis rutinas</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensajeError))
+{
+    <div style="color: #b00020; margin-bottom: 12px;">@mensajeError</div>
+}
+else if (rutinas.Count == 0)
+{
+    <p>No tienes rutinas asignadas por el momento.</p>
+}
+else
+{
+    <div style="margin-bottom: 14px;">
+        <label>
+            <input type="checkbox" @bind="soloVigentes" />
+            Mostrar solo rutinas vigentes
+        </label>
+    </div>
+
+    @foreach (Rutina rutina in RutinasFiltradas)
+    {
+        bool estaVigente = rutina.FechaVencimiento.Date >= DateTime.Today;
+
+        <div style="border: 1px solid #ccc; border-radius: 6px; padding: 14px; margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <h4 style="margin: 0;">@rutina.Nombre</h4>
+                <span>@(estaVigente ? "Vigente" : "Vencida")</span>
+            </div>
+
+            <p style="margin: 8px 0;">@rutina.Descripcion</p>
+
+            <small>
+                Inicio: @rutina.FechaInicio.ToString("dd/MM/yyyy") |
+                Vencimiento: @rutina.FechaVencimiento.ToString("dd/MM/yyyy")
+            </small>
+
+            @if (rutina.Ejercicios != null && rutina.Ejercicios.Count > 0)
+            {
+                <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                    <thead>
+                        <tr>
+                            <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Ejercicio</th>
+                            <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Series</th>
+                            <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Repeticiones</th>
+                            <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Peso</th>
+                            <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Duración</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ej in rutina.Ejercicios)
+                        {
+                            <tr>
+                                <td style="border-bottom: 1px solid #eee; padding: 6px;">@ej.Nombre</td>
+                                <td style="border-bottom: 1px solid #eee; padding: 6px;">@ej.Series</td>
+                                <td style="border-bottom: 1px solid #eee; padding: 6px;">@ej.Repeticiones</td>
+                                <td style="border-bottom: 1px solid #eee; padding: 6px;">@(ej.Peso > 0 ? $"{ej.Peso} kg" : "-")</td>
+                                <td style="border-bottom: 1px solid #eee; padding: 6px;">@(ej.DuracionMinutos > 0 ? $"{ej.DuracionMinutos} min" : "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p style="margin-top: 8px;"><em>Esta rutina no tiene ejercicios registrados.</em></p>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int UsuarioId { get; set; }
+
+    private List<Rutina> rutinas = new();
+    private bool soloVigentes;
+    private string mensajeError = string.Empty;
+
+    private List<Rutina> RutinasFiltradas => soloVigentes
+        ? rutinas.Where(r => r.FechaVencimiento.Date >= DateTime.Today).ToList()
+        : rutinas;
+
+    protected override void OnInitialized()
+    {
+        CargarRutinas();
+    }
+
+    private void CargarRutinas()
+    {
+        mensajeError = string.Empty;
+
+        int idObjetivo = UsuarioId > 0
+            ? UsuarioId
+            : (Sesion.UsuarioActual?.Id ?? 0);
+
+        if (idObjetivo <= 0)
+        {
+            mensajeError = "No se pudo identificar el usuario en sesión.";
+            return;
+        }
+
+        UsuarioBasico? usuario = Db.UsuariosBasicos
+            .Include(u => u.Rutinas)
+                .ThenInclude(r => r.Ejercicios)
+            .FirstOrDefault(u => u.Id == idObjetivo);
+
+        if (usuario == null)
+        {
+            mensajeError = "No se encontró información de rutinas para el usuario.";
+            return;
+        }
+
+        rutinas = (usuario.Rutinas ?? new List<Rutina>())
+            .OrderByDescending(r => r.FechaInicio)
+            .ToList();
+    }
+}

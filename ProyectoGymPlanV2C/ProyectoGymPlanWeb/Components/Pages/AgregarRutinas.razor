@@ -1,0 +1,196 @@
+﻿@page "/rutinas/editor"
+@using ProyectoGymPlan.Models
+
+<h3>@(EsEdicion ? "Editar rutina" : "Agregar rutina")</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensajeError))
+{
+    <div style="color: #b00020; margin-bottom: 10px;">@mensajeError</div>
+}
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <div>
+        <h4>Datos de la rutina</h4>
+        <div>
+            <label>Nombre de rutina</label><br />
+            <input @bind="nombreRutina" />
+        </div>
+        <div>
+            <label>Descripción</label><br />
+            <input @bind="descripcionRutina" />
+        </div>
+        <div>
+            <label>Fecha de inicio</label><br />
+            <input type="date" @bind="fechaInicio" />
+        </div>
+        <div>
+            <label>Fecha de vencimiento</label><br />
+            <input type="date" @bind="fechaVencimiento" />
+        </div>
+
+        <div style="margin-top: 15px;">
+            <button type="button" @onclick="GuardarRutina">
+                @(EsEdicion ? "Guardar cambios" : "Guardar Rutina")
+            </button>
+            <button type="button" @onclick="Cancelar">Cancelar</button>
+        </div>
+    </div>
+
+    <div>
+        <h4>Ejercicios</h4>
+        <div>
+            <label>Nombre del ejercicio</label><br />
+            <input @bind="nombreEjercicio" />
+        </div>
+        <div>
+            <label>Número de series</label><br />
+            <input type="number" min="0" @bind="series" />
+        </div>
+        <div>
+            <label>Número de repeticiones</label><br />
+            <input type="number" min="0" @bind="repeticiones" />
+        </div>
+        <div>
+            <label>Peso en kilos</label><br />
+            <input type="number" step="0.5" min="0" @bind="peso" />
+        </div>
+        <div>
+            <label>Duración en minutos</label><br />
+            <input type="number" min="0" @bind="duracionMinutos" />
+        </div>
+
+        <div style="margin-top: 10px;">
+            <button type="button" @onclick="AgregarEjercicio">Agregar Ejercicio</button>
+        </div>
+
+        <ul style="margin-top: 12px;">
+            @for (int i = 0; i < ejerciciosRutina.Count; i++)
+            {
+                int indice = i;
+                Ejercicio ej = ejerciciosRutina[indice];
+                <li>
+                    @FormatearEjercicio(ej)
+                    <button type="button" @onclick="() => QuitarEjercicio(indice)">Eliminar ejercicio</button>
+                </li>
+            }
+        </ul>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Rutina? RutinaExistente { get; set; }
+    [Parameter] public EventCallback<Rutina?> OnFinalizar { get; set; }
+
+    private bool EsEdicion => RutinaExistente != null;
+
+    private string nombreRutina = string.Empty;
+    private string descripcionRutina = string.Empty;
+    private DateTime fechaInicio = DateTime.Today;
+    private DateTime fechaVencimiento = DateTime.Today.AddDays(30);
+    private List<Ejercicio> ejerciciosRutina = new();
+
+    private string nombreEjercicio = string.Empty;
+    private int series;
+    private int repeticiones;
+    private double peso;
+    private int duracionMinutos;
+    private string mensajeError = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        if (RutinaExistente != null)
+        {
+            nombreRutina = RutinaExistente.Nombre;
+            descripcionRutina = RutinaExistente.Descripcion;
+            fechaInicio = RutinaExistente.FechaInicio;
+            fechaVencimiento = RutinaExistente.FechaVencimiento;
+
+            if (RutinaExistente.Ejercicios != null)
+            {
+                ejerciciosRutina = new List<Ejercicio>(RutinaExistente.Ejercicios);
+            }
+        }
+    }
+
+    private void AgregarEjercicio()
+    {
+        mensajeError = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(nombreEjercicio))
+        {
+            mensajeError = "Ingrese el nombre del ejercicio.";
+            return;
+        }
+
+        Ejercicio nuevo = new Ejercicio(
+            nombreEjercicio.Trim(),
+            series,
+            repeticiones,
+            peso,
+            duracionMinutos);
+
+        ejerciciosRutina.Add(nuevo);
+
+        nombreEjercicio = string.Empty;
+        series = 0;
+        repeticiones = 0;
+        peso = 0;
+        duracionMinutos = 0;
+    }
+
+    private void QuitarEjercicio(int indice)
+    {
+        if (indice < 0 || indice >= ejerciciosRutina.Count)
+        {
+            mensajeError = "Seleccione un ejercicio de la lista para quitarlo.";
+            return;
+        }
+
+        ejerciciosRutina.RemoveAt(indice);
+    }
+
+    private async Task GuardarRutina()
+    {
+        mensajeError = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(nombreRutina))
+        {
+            mensajeError = "Ingrese el nombre de la rutina.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(descripcionRutina))
+        {
+            mensajeError = "Ingrese la descripción de la rutina.";
+            return;
+        }
+
+        if (fechaVencimiento.Date < fechaInicio.Date)
+        {
+            mensajeError = "La fecha de vencimiento no puede ser anterior a la fecha de inicio.";
+            return;
+        }
+
+        Rutina resultado = RutinaExistente ?? new Rutina();
+        resultado.Nombre = nombreRutina.Trim();
+        resultado.Descripcion = descripcionRutina.Trim();
+        resultado.FechaInicio = fechaInicio.Date;
+        resultado.FechaVencimiento = fechaVencimiento.Date;
+        resultado.Ejercicios = new List<Ejercicio>(ejerciciosRutina);
+
+        await OnFinalizar.InvokeAsync(resultado);
+    }
+
+    private async Task Cancelar()
+    {
+        await OnFinalizar.InvokeAsync(null);
+    }
+
+    private static string FormatearEjercicio(Ejercicio ej)
+    {
+        string texto = $"{ej.Nombre} - {ej.Series}x{ej.Repeticiones}";
+        if (ej.Peso > 0) texto += $" | {ej.Peso} kg";
+        if (ej.DuracionMinutos > 0) texto += $" | {ej.DuracionMinutos} min";
+        return texto;
+    }
+}

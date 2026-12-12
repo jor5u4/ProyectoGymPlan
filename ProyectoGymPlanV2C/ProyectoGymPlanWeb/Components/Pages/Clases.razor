@@ -1,0 +1,36 @@
+﻿@page "/clases"
+@using ProyectoGymPlan.Controllers
+@using ProyectoGymPlan.Models
+
+<h3>Clases del gimnasio</h3>
+
+<table>
+    <thead>
+        <tr>
+            <th>Clase</th>
+            <th>Duración (min)</th>
+            <th>Cupo máximo</th>
+            <th>Descripción</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (ClaseGimnasio clase in clasesGimnasio)
+        {
+            <tr>
+                <td>@clase.Nombre</td>
+                <td>@clase.DuracionMinutos</td>
+                <td>@clase.CupoMaximo</td>
+                <td>@clase.ObtenerDescripcion()</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<ClaseGimnasio> clasesGimnasio = new();
+
+    protected override void OnInitialized()
+    {
+        clasesGimnasio = ClaseGimnasioFactory.CrearTodas();
+    }
+}

@@ -50,10 +50,46 @@
                 <span>⌂</span> Inicio
             </NavLink>
 
+            <NavLink href="/clases" class="gym-nav-link">
+                <span>🏋</span> Clases
+            </NavLink>
+
+            @if (Sesion.EsEntrenador)
+            {
+                <NavLink href="/rutinas/editor" class="gym-nav-link">
+                    <span>📋</span> Crear y asignar rutinas
+                </NavLink>
+
+                <NavLink class="gym-nav-link" href="/entrenador/rutinas">Consultar y asignar rutinas</NavLink>
+
+                <NavLink href="/entrenador/RegistraVisita" class="gym-nav-link">
+                    <span>🗓</span> Registrar visita
+                </NavLink>
+                <NavLink href="/entrenador/mediciones" class="gym-nav-link">
+                    <span>📏</span> Asignar mediciones
+                </NavLink>
+
+            }
+
             @if (Sesion.EsBasico)
             {
+                <NavLink href="/UsuarioRutinas" class="gym-nav-link">
+                    <span>💪</span> Mis rutinas
+                </NavLink>
+
+                <NavLink href="/historialvisitas" class="gym-nav-link">
+                    <span>📅</span> Historial de visitas
+                </NavLink>
+
+                <NavLink href="/estadisticas" class="gym-nav-link">
+                    <span>📊</span> Estadísticas
+                </NavLink>
+
                 <NavLink href="/notificaciones" class="gym-nav-link">
                     <span>🔔</span> Mis notificaciones
+                </NavLink>
+                <NavLink href="/Mismediciones" class="gym-nav-link">
+                    <span>📏</span> Mis mediciones
                 </NavLink>
             }
 

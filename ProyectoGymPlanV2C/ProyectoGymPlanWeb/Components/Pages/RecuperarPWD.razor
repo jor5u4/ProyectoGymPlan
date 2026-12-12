@@ -1,0 +1,98 @@
+﻿@page "/recuperarcontrasena"
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+
+@inject GymPlanDbContext Db
+@inject NavigationManager Nav
+
+<h3>Recuperar contraseña</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div style="margin-bottom: 14px; padding: 10px; max-width: 460px; border: 1px solid @(exito ? "#2e7d32" : "#b00020"); color: @(exito ? "#1b5e20" : "#b00020");">
+        @mensaje
+    </div>
+}
+
+<div style="max-width: 460px;">
+    <div style="margin-bottom: 12px;">
+        <label><strong>Nombre de usuario</strong></label><br />
+        <input @bind="nombreUsuario" placeholder="Ingresa tu usuario" />
+    </div>
+
+    <div style="margin-bottom: 12px;">
+        <label><strong>Nueva contraseña</strong> (mín. 4 caracteres)</label><br />
+        <input type="password" @bind="nuevaContrasena" />
+    </div>
+
+    <div style="margin-bottom: 14px;">
+        <label><strong>Confirmar nueva contraseña</strong></label><br />
+        <input type="password" @bind="confirmarContrasena" />
+    </div>
+
+    <div style="display: flex; gap: 12px; align-items: center;">
+        <button type="button" @onclick="CambiarContrasena">Actualizar contraseña</button>
+        <a href="/login">Volver a iniciar sesión</a>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? UsuarioInicial { get; set; }
+
+    private string nombreUsuario = string.Empty;
+    private string nuevaContrasena = string.Empty;
+    private string confirmarContrasena = string.Empty;
+    private string mensaje = string.Empty;
+    private bool exito;
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrWhiteSpace(UsuarioInicial))
+        {
+            nombreUsuario = UsuarioInicial;
+        }
+    }
+
+    private void CambiarContrasena()
+    {
+        mensaje = string.Empty;
+        exito = false;
+
+        if (string.IsNullOrWhiteSpace(nombreUsuario) ||
+            string.IsNullOrWhiteSpace(nuevaContrasena) ||
+            string.IsNullOrWhiteSpace(confirmarContrasena))
+        {
+            mensaje = "Complete todos los campos.";
+            return;
+        }
+
+        if (nuevaContrasena.Length < 4)
+        {
+            mensaje = "La contraseña debe tener al menos 4 caracteres.";
+            return;
+        }
+
+        if (nuevaContrasena != confirmarContrasena)
+        {
+            mensaje = "Las contraseñas no coinciden.";
+            return;
+        }
+
+        string userNorm = nombreUsuario.Trim().ToLower();
+        Usuario? usuario = Db.Usuarios.FirstOrDefault(u => u.NombreUsuario.ToLower() == userNorm);
+
+        if (usuario == null)
+        {
+            mensaje = "No se encontró ninguna cuenta con ese nombre de usuario.";
+            return;
+        }
+
+        usuario.Contrasena = nuevaContrasena;
+        Db.SaveChanges();
+
+        exito = true;
+        mensaje = "Contraseña actualizada correctamente. Ya puedes iniciar sesión.";
+        nuevaContrasena = string.Empty;
+        confirmarContrasena = string.Empty;
+    }
+}

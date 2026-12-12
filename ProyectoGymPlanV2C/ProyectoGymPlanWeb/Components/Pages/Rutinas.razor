@@ -1,0 +1,299 @@
+﻿@page "/entrenador/rutinas"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+
+@inject GymPlanDbContext Db
+
+<h3>Gestión de rutinas (Entrenador)</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div style="margin-bottom: 14px; padding: 10px; border: 1px solid @(esError ? "#b00020" : "#2e7d32"); color: @(esError ? "#b00020" : "#1b5e20");">
+        @mensaje
+    </div>
+}
+
+@if (rutinaEnEdicion != null || creandoNuevaRutina)
+{
+    <div style="border: 1px solid #bbb; border-radius: 6px; padding: 14px; margin-bottom: 18px;">
+        <AgregarRutinas RutinaExistente="rutinaEnEdicion"
+                        OnFinalizar="FinalizarEdicionOCreacion" />
+    </div>
+}
+else
+{
+    <div style="display: flex; gap: 16px; align-items: end; flex-wrap: wrap; margin-bottom: 18px;">
+        <div>
+            <label><strong>Usuario básico destino (para asignar):</strong></label><br />
+            <select @bind="usuarioSeleccionadoId">
+                <option value="0">-- Selecciona un usuario --</option>
+                @foreach (UsuarioBasico u in usuariosBasicos)
+                {
+                    <option value="@u.Id">@u.Nombre (@u.NombreUsuario)</option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <label><strong>Buscar rutina:</strong></label><br />
+            <input @bind="filtroTexto" @bind:event="oninput" placeholder="Nombre o descripción..." />
+        </div>
+
+        <div>
+            <button type="button" @onclick="IniciarNuevaRutina">+ Nueva rutina</button>
+        </div>
+    </div>
+
+    @if (rutinasFiltradas.Count == 0)
+    {
+        <p>No hay rutinas registradas para mostrar.</p>
+    }
+    else
+    {
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Rutina</th>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Descripción</th>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Vigencia</th>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Ejercicios</th>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (Rutina rutina in rutinasFiltradas)
+                {
+                    <tr>
+                        <td style="border-bottom: 1px solid #eee; padding: 8px;">
+                            <strong>@rutina.Nombre</strong>
+                        </td>
+                        <td style="border-bottom: 1px solid #eee; padding: 8px;">
+                            @rutina.Descripcion
+                        </td>
+                        <td style="border-bottom: 1px solid #eee; padding: 8px;">
+                            @rutina.FechaInicio.ToString("dd/MM/yyyy") - @rutina.FechaVencimiento.ToString("dd/MM/yyyy")
+                        </td>
+                        <td style="border-bottom: 1px solid #eee; padding: 8px;">
+                            @if (rutina.Ejercicios != null && rutina.Ejercicios.Count > 0)
+                            {
+                                <ul style="margin: 0; padding-left: 18px;">
+                                    @foreach (Ejercicio ej in rutina.Ejercicios)
+                                    {
+                                        <li>
+                                            @ej.Nombre (@ej.Series x @ej.Repeticiones)
+                                            @if (ej.Peso > 0)
+                                            {
+                                                <span> - @ej.Peso kg</span>
+                                            }
+                                            @if (ej.DuracionMinutos > 0)
+                                            {
+                                                <span> - @ej.DuracionMinutos min</span>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            else
+                            {
+                                <span>Sin ejercicios</span>
+                            }
+                        </td>
+                        <td style="border-bottom: 1px solid #eee; padding: 8px;">
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button type="button" @onclick="() => AsignarRutina(rutina)">Asignar</button>
+                                <button type="button" @onclick="() => EditarRutina(rutina)">Editar</button>
+                                <button type="button" @onclick="() => EliminarRutina(rutina)">Eliminar</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private List<UsuarioBasico> usuariosBasicos = new();
+    private List<Rutina> rutinasDisponibles = new();
+    private Rutina? rutinaEnEdicion;
+    private bool creandoNuevaRutina;
+
+    private int usuarioSeleccionadoId;
+    private string filtroTexto = string.Empty;
+    private string mensaje = string.Empty;
+    private bool esError;
+
+    private List<Rutina> rutinasFiltradas => string.IsNullOrWhiteSpace(filtroTexto)
+        ? rutinasDisponibles
+        : rutinasDisponibles
+            .Where(r =>
+                (!string.IsNullOrWhiteSpace(r.Nombre) && r.Nombre.Contains(filtroTexto.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(r.Descripcion) && r.Descripcion.Contains(filtroTexto.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+    protected override void OnInitialized()
+    {
+        CargarDatos();
+    }
+
+    private void CargarDatos()
+    {
+        usuariosBasicos = Db.UsuariosBasicos
+            .Include(u => u.Rutinas)
+                .ThenInclude(r => r.Ejercicios)
+            .OrderBy(u => u.Nombre)
+            .ToList();
+
+        rutinasDisponibles = usuariosBasicos
+            .Where(u => u.Rutinas != null)
+            .SelectMany(u => u.Rutinas)
+            .OrderByDescending(r => r.Id)
+            .ToList();
+    }
+
+    private void IniciarNuevaRutina()
+    {
+        mensaje = string.Empty;
+        esError = false;
+        rutinaEnEdicion = null;
+        creandoNuevaRutina = true;
+    }
+
+    private void EditarRutina(Rutina rutina)
+    {
+        mensaje = string.Empty;
+        esError = false;
+        creandoNuevaRutina = false;
+
+        rutinaEnEdicion = Db.Rutinas
+            .Include(r => r.Ejercicios)
+            .FirstOrDefault(r => r.Id == rutina.Id) ?? rutina;
+    }
+
+    private void FinalizarEdicionOCreacion(Rutina? rutinaResultado)
+    {
+        bool eraEdicion = rutinaEnEdicion != null;
+        rutinaEnEdicion = null;
+        creandoNuevaRutina = false;
+
+        if (rutinaResultado == null)
+        {
+            return;
+        }
+
+        if (eraEdicion)
+        {
+            Db.SaveChanges();
+            mensaje = $"Rutina '{rutinaResultado.Nombre}' actualizada correctamente.";
+            esError = false;
+            CargarDatos();
+            return;
+        }
+
+        if (usuarioSeleccionadoId <= 0)
+        {
+            mensaje = "Selecciona un usuario básico destino antes de guardar una rutina nueva.";
+            esError = true;
+            return;
+        }
+
+        UsuarioBasico? usuario = Db.UsuariosBasicos
+            .Include(u => u.Rutinas)
+            .FirstOrDefault(u => u.Id == usuarioSeleccionadoId);
+
+        if (usuario == null)
+        {
+            mensaje = "No se encontró el usuario básico seleccionado.";
+            esError = true;
+            return;
+        }
+
+        usuario.Rutinas ??= new List<Rutina>();
+        usuario.Rutinas.Add(rutinaResultado);
+        Db.SaveChanges();
+
+        mensaje = $"Rutina '{rutinaResultado.Nombre}' creada y asignada a {usuario.NombreUsuario}.";
+        esError = false;
+        CargarDatos();
+    }
+
+    private void EliminarRutina(Rutina rutina)
+    {
+        mensaje = string.Empty;
+        esError = false;
+
+        Rutina? entidad = Db.Rutinas
+            .Include(r => r.Ejercicios)
+            .FirstOrDefault(r => r.Id == rutina.Id);
+
+        if (entidad == null)
+        {
+            mensaje = "La rutina ya no existe en la base de datos.";
+            esError = true;
+            CargarDatos();
+            return;
+        }
+
+        if (entidad.Ejercicios != null && entidad.Ejercicios.Count > 0)
+        {
+            Db.RemoveRange(entidad.Ejercicios);
+        }
+
+        Db.Rutinas.Remove(entidad);
+        Db.SaveChanges();
+
+        mensaje = $"Rutina '{entidad.Nombre}' eliminada correctamente.";
+        esError = false;
+        CargarDatos();
+    }
+
+    private void AsignarRutina(Rutina rutinaOrigen)
+    {
+        mensaje = string.Empty;
+        esError = false;
+
+        if (usuarioSeleccionadoId <= 0)
+        {
+            mensaje = "Primero selecciona un usuario básico de la lista.";
+            esError = true;
+            return;
+        }
+
+        UsuarioBasico? usuario = Db.UsuariosBasicos
+            .Include(u => u.Rutinas)
+                .ThenInclude(r => r.Ejercicios)
+            .FirstOrDefault(u => u.Id == usuarioSeleccionadoId);
+
+        if (usuario == null)
+        {
+            mensaje = "No se encontró el usuario seleccionado.";
+            esError = true;
+            return;
+        }
+
+        Rutina copia = new Rutina
+        {
+            Nombre = rutinaOrigen.Nombre,
+            Descripcion = rutinaOrigen.Descripcion,
+            FechaInicio = rutinaOrigen.FechaInicio,
+            FechaVencimiento = rutinaOrigen.FechaVencimiento,
+            Ejercicios = (rutinaOrigen.Ejercicios ?? new List<Ejercicio>())
+                .Select(ej => new Ejercicio(
+                    ej.Nombre,
+                    ej.Series,
+                    ej.Repeticiones,
+                    ej.Peso,
+                    ej.DuracionMinutos))
+                .ToList()
+        };
+
+        usuario.Rutinas ??= new List<Rutina>();
+        usuario.Rutinas.Add(copia);
+        Db.SaveChanges();
+
+        mensaje = $"Rutina '{copia.Nombre}' asignada a {usuario.Nombre} ({usuario.NombreUsuario}).";
+        esError = false;
+        CargarDatos();
+    }
+}

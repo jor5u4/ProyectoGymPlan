@@ -1,0 +1,114 @@
+﻿@page "/entrenador/RegistraVisita"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlanCore.Models
+
+@inject GymPlanDbContext Db
+
+<h3>Registrar visita de usuario</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div style="margin-bottom: 14px; padding: 10px; border: 1px solid #888;">
+        @mensaje
+    </div>
+}
+
+<div style="display: flex; gap: 16px; align-items: end; flex-wrap: wrap; margin-bottom: 18px;">
+    <div>
+        <label><strong>Usuario básico:</strong></label><br />
+        <select @bind="usuarioSeleccionadoId">
+            <option value="0">-- Selecciona un usuario --</option>
+            @foreach (UsuarioBasico u in usuariosBasicos)
+            {
+                <option value="@u.Id">@u.Nombre (@u.NombreUsuario)</option>
+            }
+        </select>
+    </div>
+
+    <div>
+        <label><strong>Fecha de visita:</strong></label><br />
+        <input type="date" @bind="fechaVisita" />
+    </div>
+
+    <div>
+        <button type="button" @onclick="GuardarVisita">Registrar visita</button>
+    </div>
+</div>
+
+@if (usuarioActualSeleccionado != null)
+{
+    <div style="border: 1px solid #ccc; border-radius: 6px; padding: 12px;">
+        <h4>Últimas visitas de @usuarioActualSeleccionado.Nombre</h4>
+
+        @if (usuarioActualSeleccionado.HistorialVisitas == null || usuarioActualSeleccionado.HistorialVisitas.Count == 0)
+        {
+            <p>Este usuario aún no tiene visitas registradas.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (ClaseVisitaGimnasio visita in usuarioActualSeleccionado.HistorialVisitas.OrderByDescending(v => v.Fecha))
+                {
+                    <li>@visita.Fecha.ToString("dd/MM/yyyy")</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    private List<UsuarioBasico> usuariosBasicos = new();
+    private int usuarioSeleccionadoId;
+    private DateTime fechaVisita = DateTime.Today;
+    private string mensaje = string.Empty;
+
+    private UsuarioBasico? usuarioActualSeleccionado =>
+        usuariosBasicos.FirstOrDefault(u => u.Id == usuarioSeleccionadoId);
+
+    protected override void OnInitialized()
+    {
+        CargarUsuarios();
+    }
+
+    private void CargarUsuarios()
+    {
+        usuariosBasicos = Db.UsuariosBasicos
+            .Include(u => u.HistorialVisitas)
+            .OrderBy(u => u.Nombre)
+            .ToList();
+    }
+
+    private void GuardarVisita()
+    {
+        mensaje = string.Empty;
+
+        if (usuarioSeleccionadoId <= 0)
+        {
+            mensaje = "Selecciona un usuario básico antes de registrar la visita.";
+            return;
+        }
+
+        UsuarioBasico? usuario = Db.UsuariosBasicos
+            .Include(u => u.HistorialVisitas)
+            .FirstOrDefault(u => u.Id == usuarioSeleccionadoId);
+
+        if (usuario == null)
+        {
+            mensaje = "No se encontró el usuario seleccionado.";
+            return;
+        }
+
+        usuario.HistorialVisitas ??= new List<ClaseVisitaGimnasio>();
+        usuario.HistorialVisitas.Add(new ClaseVisitaGimnasio
+            {
+                Fecha = fechaVisita.Date
+            });
+
+        Db.SaveChanges();
+        CargarUsuarios();
+
+        mensaje = $"Visita registrada para {usuario.Nombre} ({usuario.NombreUsuario}) el {fechaVisita:dd/MM/yyyy}.";
+    }
+}

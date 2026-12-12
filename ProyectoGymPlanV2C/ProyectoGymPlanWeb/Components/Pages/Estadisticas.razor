@@ -1,0 +1,152 @@
+﻿@page "/estadisticas"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Controllers
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject GymPlanDbContext Db
+@inject SesionService Sesion
+
+<h3>Estadísticas</h3>
+
+<div>
+    <label>Desde:</label>
+    <input type="date" @bind="desde" />
+
+    <label>Hasta:</label>
+    <input type="date" @bind="hasta" />
+
+    <button type="button" @onclick="Consultar">Consultar</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(mensajeError))
+{
+    <p style="color: #b00020;">@mensajeError</p>
+}
+
+@if (resumenActual != null)
+{
+    <div style="margin: 15px 0;">
+        <p><strong>Mis estadísticas del @desde.ToString("dd/MM/yyyy") al @hasta.ToString("dd/MM/yyyy")</strong></p>
+        <p>Visitas en el período: @resumenActual.VisitasEnRango</p>
+        <p>Cambio de peso: @FormatearCambio(resumenActual.CambioPeso, "kg")</p>
+        <p>Cambio de cintura (objetivo): @FormatearCambio(resumenActual.CambioCintura, "cm")</p>
+        <p>Insignias de logro: @resumenActual.InsigniasLogro | Insignias de la vergüenza: @resumenActual.InsigniasVerguenza</p>
+    </div>
+}
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <div>
+        <h4>Top 10 de más visitantes</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Usuario</th>
+                    <th>Nombre</th>
+                    <th>Visitas</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < topVisitantes.Count; i++)
+                {
+                    var fila = topVisitantes[i];
+                    <tr>
+                        <td>@(i + 1)</td>
+                        <td>@fila.NombreUsuario</td>
+                        <td>@fila.Nombre</td>
+                        <td>@fila.CantidadVisitas</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div>
+        <h4>Top 10 de ausentes</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Usuario</th>
+                    <th>Nombre</th>
+                    <th>Visitas</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < topAusentes.Count; i++)
+                {
+                    var fila = topAusentes[i];
+                    <tr>
+                        <td>@(i + 1)</td>
+                        <td>@fila.NombreUsuario</td>
+                        <td>@fila.Nombre</td>
+                        <td>@fila.CantidadVisitas</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    [Parameter] public UsuarioBasico? UsuarioActual { get; set; }
+
+    private readonly FiltroEstadisticas filtroEstadisticas = new FiltroEstadisticas();
+    private DateTime desde = DateTime.Today.AddDays(-30);
+    private DateTime hasta = DateTime.Today;
+    private string mensajeError = string.Empty;
+
+    private ResumenPersonal? resumenActual;
+    private List<ResumenVisitas> topVisitantes = new();
+    private List<ResumenVisitas> topAusentes = new();
+
+    protected override void OnInitialized()
+    {
+        Consultar();
+    }
+
+    private void Consultar()
+    {
+        mensajeError = string.Empty;
+
+        if (desde.Date > hasta.Date)
+        {
+            mensajeError = "La fecha inicial no puede ser posterior a la fecha final.";
+            return;
+        }
+
+        List<UsuarioBasico> listaUsuarios = Db.UsuariosBasicos
+            .Include(u => u.HistorialVisitas)
+            .Include(u => u.HistorialMediciones)
+            .Include(u => u.Insignias)
+            .ToList();
+
+        int idObjetivo = UsuarioActual?.Id ?? Sesion.UsuarioActual?.Id ?? 0;
+        string? nombreUsuarioObjetivo = UsuarioActual?.NombreUsuario ?? Sesion.UsuarioActual?.NombreUsuario;
+
+        UsuarioBasico? objetivo = listaUsuarios.FirstOrDefault(u =>
+            (idObjetivo > 0 && u.Id == idObjetivo) ||
+            (!string.IsNullOrWhiteSpace(nombreUsuarioObjetivo) &&
+             string.Equals(u.NombreUsuario, nombreUsuarioObjetivo, StringComparison.OrdinalIgnoreCase)));
+
+        if (objetivo != null)
+        {
+            resumenActual = filtroEstadisticas.ObtenerResumenPersonal(objetivo, desde.Date, hasta.Date);
+        }
+
+        topVisitantes = FiltroEstadisticas.ObtenerTopVisitantes(listaUsuarios, desde.Date, hasta.Date);
+        topAusentes = FiltroEstadisticas.ObtenerTopAusentes(listaUsuarios, desde.Date, hasta.Date);
+    }
+
+    private static string FormatearCambio(double? cambio, string unidad)
+    {
+        if (!cambio.HasValue)
+        {
+            return "sin mediciones suficientes en el período";
+        }
+
+        return $"{cambio.Value:+0.00;-0.00;0.00} {unidad}";
+    }
+}

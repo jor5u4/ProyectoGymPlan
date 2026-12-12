@@ -1,0 +1,81 @@
+﻿@page "/historialvisitas"
+@using Microsoft.EntityFrameworkCore
+@using ProyectoGymPlan.Data
+@using ProyectoGymPlan.Models
+@using ProyectoGymPlanCore.Models
+@using ProyectoGymPlan.Web.Services
+
+@inject GymPlanDbContext Db
+@inject SesionService Sesion
+
+<h3>HISTORIAL DE VISITAS</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <p>@mensaje</p>
+}
+else if (visitas.Count == 0)
+{
+    <p>No hay visitas registradas.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Fecha de visita</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (ClaseVisitaGimnasio visita in visitas)
+            {
+                <tr>
+                    <td>@visita.Fecha.ToString("dd/MM/yyyy")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter] public UsuarioBasico? Usuario { get; set; }
+
+    private List<ClaseVisitaGimnasio> visitas = new();
+    private string mensaje = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        CargarHistorial();
+    }
+
+    private void CargarHistorial()
+    {
+        int idObjetivo = Usuario?.Id ?? Sesion.UsuarioActual?.Id ?? 0;
+        string? usuarioNombre = Usuario?.NombreUsuario ?? Sesion.UsuarioActual?.NombreUsuario;
+
+        UsuarioBasico? usuarioBd = null;
+
+        if (idObjetivo > 0)
+        {
+            usuarioBd = Db.UsuariosBasicos
+                .Include(u => u.HistorialVisitas)
+                .FirstOrDefault(u => u.Id == idObjetivo);
+        }
+        else if (!string.IsNullOrWhiteSpace(usuarioNombre))
+        {
+            usuarioBd = Db.UsuariosBasicos
+                .Include(u => u.HistorialVisitas)
+                .FirstOrDefault(u => u.NombreUsuario == usuarioNombre);
+        }
+
+        if (usuarioBd == null)
+        {
+            mensaje = "No se encontró el usuario activo para mostrar el historial.";
+            return;
+        }
+
+        visitas = (usuarioBd.HistorialVisitas ?? new List<ClaseVisitaGimnasio>())
+            .OrderByDescending(v => v.Fecha)
+            .ToList();
+    }
+}
